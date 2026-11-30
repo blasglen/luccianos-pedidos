@@ -331,7 +331,7 @@ const STOCK_VENDORS = {
   "OTHERS": [
     { item: "CIALDINO - WAFFLE COOKIE", code: "", box: 1200, cost: 0.0421 },
     { item: "KIDS CONE", code: "", box: 400, sub: 200, cost: 0.1095 },
-    { item: "REGULAR WAFFLE CONE", code: "", box: 288, sub: 24, cost: 0.2289 },
+    { item: "REGULAR WAFFLE CONE", code: "", box: 288, sub: 24, sizes: [288, 336], cost: 0.2289 },
     { item: "WHIPPED CREAM", code: "", box: 0.36, cost: 12.19 },
     { item: "WHOLE MILK", code: "", box: 3.78, cost: 0.95 },
     { item: "ICE POPS LOGO STICKS", code: "", box: 10000, cost: 0.008 },
@@ -1268,10 +1268,11 @@ function filledPans(d) {
 function stockEntryHasValue(d) {
   if (!d) return false;
   if (filledPans(d).length > 0) return true;
-  return ["b", "s", "u", "b25", "b30", "b40"].some((f) => d[f] !== undefined && String(d[f]).trim() !== "");
+  return ["b", "s", "u", "b25", "b30", "b40", "b288", "b336"].some((f) => d[f] !== undefined && String(d[f]).trim() !== "");
 }
 const ICE_POP_BOX_SIZES = [25, 30, 40];
-function isIcePop(p) { return !!p && p.vendor === "ICE POPS"; }
+// Productos con cajas de distintos tamaños (ice pops y los que declaran "sizes", ej. regular waffle cone 288/336).
+function isIcePop(p) { return !!p && (p.vendor === "ICE POPS" || Array.isArray(p.sizes)); }
 // Los ice pops vienen en cajas de 25, 30 o 40: el tamaño se elige al contar (por defecto, el de la planilla).
 function stockBoxSize(p, d) {
   if (!p) return 0;
@@ -1281,7 +1282,7 @@ function stockBoxSize(p, d) {
 // Ice pops: en un mismo sabor puede haber cajas de 25, 30 y 40 a la vez.
 function iceBoxMix(p, d) {
   const mix = {};
-  ICE_POP_BOX_SIZES.forEach((n) => { const c = stockNum(d && d["b" + n]); if (c) mix[n] = c; });
+  [...ICE_POP_BOX_SIZES, 288, 336].forEach((n) => { const c = stockNum(d && d["b" + n]); if (c) mix[n] = c; });
   const legacy = stockNum(d && d.b);
   if (legacy) { const n = stockBoxSize(p, d); mix[n] = (mix[n] || 0) + legacy; }
   return mix;

@@ -2360,6 +2360,7 @@ export default function App() {
         <StockConfirm
           sucursal={sucursal}
           lastStockCount={lastStockCount}
+          allStockCounts={stockCounts}
           receptions={receptions}
           onNewCount={() => setScreen("stock-form")}
           onMenu={() => setScreen("sucursal-menu")}
@@ -3639,19 +3640,38 @@ function withEntries(stockCount, receptions = []) {
   return { ...stockCount, entries, weeks };
 }
 
+function prevPeriodKey(p) {
+  const [y, m] = p.split("-").map(Number);
+  const d = new Date(y, m - 2, 1);
+  return periodKey(d.getFullYear(), d.getMonth() + 1);
+}
+
+// Inventario mensual: el "Anterior" es el Inventario inicial = el conteo mensual del mes
+// anterior de la misma sucursal (si hubo más de uno, el último). Si no existe, se usa el
+// último conteo no aleatorio anterior y el Excel lo rotula como "Conteo anterior".
 function withPreviousCount(stockCount, allStockCounts = []) {
-  if (stockCount.prev && Object.keys(stockCount.prev).length) return stockCount;
-  const t = new Date(stockCount.date).getTime();
-  const prev = allStockCounts
-    .filter((c) => c.sucursal === stockCount.sucursal && c.id !== stockCount.id && c.type !== "spot" && new Date(c.date).getTime() < t)
-    .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+  const monthly = stockCount.type !== "spot" && !!stockCount.period;
+  if (!monthly && stockCount.prev && Object.keys(stockCount.prev).length) return stockCount;
+  const mine = allStockCounts.filter((c) => c.sucursal === stockCount.sucursal && c.id !== stockCount.id && c.type !== "spot");
+  const byDateDesc = (a, b) => new Date(b.date) - new Date(a.date);
+  let prev = null;
+  let opening = false;
+  if (monthly) {
+    const pp = prevPeriodKey(stockCount.period);
+    prev = mine.filter((c) => c.period === pp).sort(byDateDesc)[0] || null;
+    opening = !!prev;
+  }
+  if (!prev) {
+    const t = new Date(stockCount.date).getTime();
+    prev = mine.filter((c) => new Date(c.date).getTime() < t).sort(byDateDesc)[0] || null;
+  }
   if (!prev) return stockCount;
   const map = {};
   (prev.items || []).forEach((it) => { map[it.vendor + "|" + it.item] = it.quantity; });
-  return { ...stockCount, prev: map, prevDate: prev.date };
+  return { ...stockCount, prev: map, prevDate: prev.date, prevPeriod: prev.period || null, openingMonthEnd: opening };
 }
 
-function StockConfirm({ sucursal, lastStockCount, receptions = [], onNewCount, onMenu, onHome, extraProducts = [], lang }) {
+function StockConfirm({ sucursal, lastStockCount, allStockCounts = [], receptions = [], onNewCount, onMenu, onHome, extraProducts = [], lang }) {
   const t = STR[lang];
   const [excelState, setExcelState] = useState("idle"); // idle | working | done | error
 
@@ -3659,7 +3679,7 @@ function StockConfirm({ sucursal, lastStockCount, receptions = [], onNewCount, o
     if (!lastStockCount) return;
     setExcelState("working");
     try {
-      const r = await shareOrDownloadStockExcel(withEntries(lastStockCount, receptions), extraProducts, lang);
+      const r = await shareOrDownloadStockExcel(withEntries(withPreviousCount(lastStockCount, allStockCounts), receptions), extraProducts, lang);
       setExcelState(r === "cancel" ? "idle" : "done");
     } catch (e) {
       console.error("excel error:", e);

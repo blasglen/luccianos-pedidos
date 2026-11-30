@@ -1341,9 +1341,30 @@ const GRAB_GO_ONLY_BY_BRANCH = {
   "Florida Mall": ["BERRY CAKE", "CHOCOLATE CAKE", "RICOTTA PISTACCHIO TART", "INDIV PORTION TIRAMISU", "RED VELVET CAKE", "LIMONCELLO"],
   "Vineland": ["BERRY CAKE", "CHOCOLATE CAKE", "RICOTTA PISTACCHIO TART", "INDIV PORTION TIRAMISU", "RED VELVET CAKE", "LIMONCELLO"],
 };
+// Productos que Florida Mall y Vineland no manejan (se ocultan en el stock). Formato "CATEGORIA::PRODUCTO"
+const HIDE_FLORIDA_VINELAND = [
+  "COFFEE CORNER::NESPRESSO COFFEE CAPSULE ESPRESSO LEGGERO",
+  "COFFEE CORNER::NESPRESSO COFFEE CAPSULE ESPRESSO ORIGIN BRAZIL",
+  "COFFEE CORNER::NESPRESSO COFFEE CAPSULE LUNGO FORTE",
+  "COFFEE CORNER::NESPRESSO COFFEE CAPSULE LUNGO LEGGERO",
+  "COFFEE CORNER::NESPRESSO COFFEE CAPSULE RISTRETTO",
+  "OTHERS::LARGE BOTTLE OF SPARKLING WATER",
+  "ICE POPS::CHOCOLATE & DULCE DE LECHE",
+  "ICE POPS::DULCE DE LECHE & DULCE DE LECHE",
+  "ICE POPS::ENZO - DULCE DE LECHE & GIANDUIA",
+  "ICE POPS::HAZELNUT & CHOCOLATE",
+  "ICE POPS::KING NERO",
+  "ICE POPS::MASCARPONE & BERRIES",
+  "ICE POPS::PASSION FRUIT & COCONUT",
+  "ICE POPS::SMILE KING",
+  "ICE POPS::SORBET PATAGONIA",
+  "ICE POPS::COOKIES & CREAM"
+];
+const HIDE_BY_BRANCH = { "Florida Mall": HIDE_FLORIDA_VINELAND, "Vineland": HIDE_FLORIDA_VINELAND };
 function stockProductsFor(cat, sucursal) {
   const keep = cat === "GRAB & GO" && sucursal ? GRAB_GO_ONLY_BY_BRANCH[sucursal] : null;
-  return (STOCK_VENDORS[cat] || []).filter((p) => (!p.only || !sucursal || p.only.includes(sucursal)) && (!keep || /^BOTTLE/.test(p.item) || keep.includes(p.item)));
+  const hide = sucursal ? HIDE_BY_BRANCH[sucursal] : null;
+  return (STOCK_VENDORS[cat] || []).filter((p) => (!p.only || !sucursal || p.only.includes(sucursal)) && (!keep || /^BOTTLE/.test(p.item) || keep.includes(p.item)) && (!hide || !hide.includes(cat + "::" + p.item)));
 }
 
 function findStockProduct(vendor, item, extraProducts = []) {

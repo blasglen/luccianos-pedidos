@@ -1341,7 +1341,7 @@ const GRAB_GO_ONLY_BY_BRANCH = {
   "Florida Mall": ["BERRY CAKE", "CHOCOLATE CAKE", "RICOTTA PISTACCHIO TART", "INDIV PORTION TIRAMISU", "RED VELVET CAKE", "LIMONCELLO"],
   "Vineland": ["BERRY CAKE", "CHOCOLATE CAKE", "RICOTTA PISTACCHIO TART", "INDIV PORTION TIRAMISU", "RED VELVET CAKE", "LIMONCELLO"],
 };
-// Productos que Florida Mall y Vineland no manejan (se ocultan en el stock). Formato "CATEGORIA::PRODUCTO"
+// Productos que Florida Mall y Vineland no manejan (Weston: solo los ice pops) (se ocultan en el stock). Formato "CATEGORIA::PRODUCTO"
 const HIDE_FLORIDA_VINELAND = [
   "COFFEE CORNER::NESPRESSO COFFEE CAPSULE ESPRESSO LEGGERO",
   "COFFEE CORNER::NESPRESSO COFFEE CAPSULE ESPRESSO ORIGIN BRAZIL",
@@ -1360,7 +1360,7 @@ const HIDE_FLORIDA_VINELAND = [
   "ICE POPS::SORBET PATAGONIA",
   "ICE POPS::COOKIES & CREAM"
 ];
-const HIDE_BY_BRANCH = { "Florida Mall": HIDE_FLORIDA_VINELAND, "Vineland": HIDE_FLORIDA_VINELAND };
+const HIDE_BY_BRANCH = { "Florida Mall": HIDE_FLORIDA_VINELAND, "Vineland": HIDE_FLORIDA_VINELAND, "Weston": HIDE_FLORIDA_VINELAND.filter((h) => h.startsWith("ICE POPS::")) };
 function stockProductsFor(cat, sucursal) {
   const keep = cat === "GRAB & GO" && sucursal ? GRAB_GO_ONLY_BY_BRANCH[sucursal] : null;
   const hide = sucursal ? HIDE_BY_BRANCH[sucursal] : null;

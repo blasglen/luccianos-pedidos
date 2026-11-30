@@ -1313,8 +1313,13 @@ function applyPriceRows(rows = []) {
 
 // Productos de una categoría que cuenta esa sucursal (algunos, como los insumos
 // de laboratorio, son solo de una sucursal: campo "only").
+// En Grab & Go, estas sucursales manejan solo estos productos (las botellas se mantienen).
+const GRAB_GO_ONLY_BY_BRANCH = {
+  "Florida Mall": ["BERRY CAKE", "CHOCOLATE CAKE", "RICOTTA PISTACCHIO TART", "INDIV PORTION TIRAMISU", "RED VELVET CAKE", "LIMONCELLO"],
+};
 function stockProductsFor(cat, sucursal) {
-  return (STOCK_VENDORS[cat] || []).filter((p) => !p.only || !sucursal || p.only.includes(sucursal));
+  const keep = cat === "GRAB & GO" && sucursal ? GRAB_GO_ONLY_BY_BRANCH[sucursal] : null;
+  return (STOCK_VENDORS[cat] || []).filter((p) => (!p.only || !sucursal || p.only.includes(sucursal)) && (!keep || /^BOTTLE/.test(p.item) || keep.includes(p.item)));
 }
 
 function findStockProduct(vendor, item, extraProducts = []) {

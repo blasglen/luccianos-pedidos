@@ -1270,6 +1270,14 @@ function stockEntryHasValue(d) {
   if (filledPans(d).length > 0) return true;
   return ["b", "s", "u"].some((f) => d[f] !== undefined && String(d[f]).trim() !== "");
 }
+const ICE_POP_BOX_SIZES = [25, 30, 40];
+function isIcePop(p) { return !!p && p.vendor === "ICE POPS"; }
+// Los ice pops vienen en cajas de 25, 30 o 40: el tamaño se elige al contar (por defecto, el de la planilla).
+function stockBoxSize(p, d) {
+  if (!p) return 0;
+  if (isIcePop(p)) return stockNum(d && d.bs) || p.box || p.sub || 30;
+  return p.box || 0;
+}
 function stockEntryTotal(p, d, tare = 0) {
   if (!d) return 0;
   const pans = filledPans(d);
@@ -1277,7 +1285,7 @@ function stockEntryTotal(p, d, tare = 0) {
     const t = stockNum(tare);
     return pans.reduce((acc, w) => acc + Math.max(0, stockNum(w) - t), 0);
   }
-  return stockNum(d.b) * (p.box || 0) + stockNum(d.s) * (p.sub || 0) + stockNum(d.u);
+  return stockNum(d.b) * stockBoxSize(p, d) + stockNum(d.s) * (p.sub || 0) + stockNum(d.u);
 }
 function isPanProduct(p) {
   return p && p.vendor === "GELATO";
@@ -1951,7 +1959,7 @@ export default function App() {
       items.push({
         vendor, item: itemName, code: p.code || "",
         boxes: pans.length ? 0 : stockNum(d.b), subs: pans.length ? 0 : stockNum(d.s), units: pans.length ? total : stockNum(d.u),
-        perBox: p.box || null, perSub: p.sub || null, unit: p.unit || "",
+        perBox: stockBoxSize(p, d) || null, perSub: p.sub || null, unit: p.unit || "",
         ...(pans.length ? { pans, tare: stockNum(gelatoTare) } : {}),
         total, quantity: fmtStockNum(total),
         // Costo unitario del día: el conteo queda valorizado a los precios de ese momento.
@@ -2993,7 +3001,7 @@ function StockItemRow({ p, draft, setQty, lang, onFocusItem, onBlurItem, showVen
     // Desperdicio: siempre en unidades individuales (o kg), sin cajas ni paquetes.
     fields.push({ f: "u", label: isKg ? t.stockLooseKg : t.wasteUnits, hint: "" });
   } else {
-    if (p.box) fields.push({ f: "b", label: t.stockBoxes, hint: `×${p.box}` });
+    if (p.box || isIcePop(p)) fields.push({ f: "b", label: t.stockBoxes, hint: `×${stockBoxSize(p, d)}` });
     if (p.sub) fields.push({ f: "s", label: t.stockPacksShort, hint: `×${p.sub}` });
     fields.push({ f: "u", label: isKg ? t.stockLooseKg : (p.box || p.sub ? t.stockLoose : t.stockQty), hint: "" });
   }
@@ -3053,6 +3061,16 @@ function StockItemRow({ p, draft, setQty, lang, onFocusItem, onBlurItem, showVen
           <strong>{fmtStockNum(total)}{unitLabel}</strong>
         </div>
       </div>
+      {isIcePop(p) && !singleField && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={styles.stockFieldLabel}>{lang === "en" ? "Box of" : "Caja de"}</span>
+          {ICE_POP_BOX_SIZES.map((n) => (
+            <button key={n} type="button" onClick={() => setQty(p.vendor, p.item, "bs", String(n))}
+              style={{ padding: "6px 14px", borderRadius: 8, border: "1px solid #bbb", fontWeight: 700, fontSize: 14, cursor: "pointer",
+                background: stockBoxSize(p, d) === n ? "#111" : "transparent", color: stockBoxSize(p, d) === n ? "#fff" : "inherit" }}>{n}</button>
+          ))}
+        </div>
+      )}
       {isWaste && <WasteReason p={p} d={d} setQty={setQty} lang={lang} />}
     </div>
   );

@@ -483,7 +483,7 @@ const STOCK_VENDORS = {
     { item: "CHOCOLATE LUCCIANO'S & HAZELNUT", code: "", box: 40, sub: 30, cost: 2.5 },
     { item: "MILK CHOCOLATE 0% SUGAR ADDED", code: "", box: 40, sub: 30, cost: 2.83 },
     { item: "PASSION FRUIT CHEESECAKE", code: "", box: 40, sub: 30, cost: 2.84 },
-    { item: "DUBAI CHOCOLATE", code: "", box: 40, sub: 30, cost: 2.848 },
+    { item: "DUBAI CHOCOLATE", code: "", box: 25, sub: 25, sizes: [25], cost: 2.848 },
   ],
   "GELATO": [
     { item: "BANANA SPLIT", code: "", unit: "kg", cost: 9.683 },
@@ -1341,7 +1341,7 @@ const GRAB_GO_ONLY_BY_BRANCH = {
   "Florida Mall": ["BERRY CAKE", "CHOCOLATE CAKE", "RICOTTA PISTACCHIO TART", "INDIV PORTION TIRAMISU", "RED VELVET CAKE", "LIMONCELLO"],
   "Vineland": ["BERRY CAKE", "CHOCOLATE CAKE", "RICOTTA PISTACCHIO TART", "INDIV PORTION TIRAMISU", "RED VELVET CAKE", "LIMONCELLO"],
 };
-// Productos que Florida Mall y Vineland no manejan (Weston: solo los ice pops) (se ocultan en el stock). Formato "CATEGORIA::PRODUCTO"
+// Productos que Florida Mall y Vineland no manejan (Weston: solo los ice pops, salvo el Cookies & Cream viejo que aun tiene stock) (se ocultan en el stock). Formato "CATEGORIA::PRODUCTO"
 const HIDE_FLORIDA_VINELAND = [
   "COFFEE CORNER::NESPRESSO COFFEE CAPSULE ESPRESSO LEGGERO",
   "COFFEE CORNER::NESPRESSO COFFEE CAPSULE ESPRESSO ORIGIN BRAZIL",
@@ -1360,7 +1360,7 @@ const HIDE_FLORIDA_VINELAND = [
   "ICE POPS::SORBET PATAGONIA",
   "ICE POPS::COOKIES & CREAM"
 ];
-const HIDE_BY_BRANCH = { "Florida Mall": HIDE_FLORIDA_VINELAND, "Vineland": HIDE_FLORIDA_VINELAND, "Weston": HIDE_FLORIDA_VINELAND.filter((h) => h.startsWith("ICE POPS::")) };
+const HIDE_BY_BRANCH = { "Florida Mall": HIDE_FLORIDA_VINELAND, "Vineland": HIDE_FLORIDA_VINELAND, "Weston": HIDE_FLORIDA_VINELAND.filter((h) => h.startsWith("ICE POPS::") && h !== "ICE POPS::COOKIES & CREAM") };
 function stockProductsFor(cat, sucursal) {
   const keep = cat === "GRAB & GO" && sucursal ? GRAB_GO_ONLY_BY_BRANCH[sucursal] : null;
   const hide = sucursal ? HIDE_BY_BRANCH[sucursal] : null;
@@ -3052,7 +3052,7 @@ function StockItemRow({ p, draft, setQty, lang, onFocusItem, onBlurItem, showVen
     // Desperdicio: siempre en unidades individuales (o kg), sin cajas ni paquetes.
     fields.push({ f: "u", label: isKg ? t.stockLooseKg : t.wasteUnits, hint: "" });
   } else {
-    if (isIcePop(p)) ICE_POP_BOX_SIZES.forEach((n) => fields.push({ f: "b" + n, label: lang === "en" ? `Box ${n}` : `Caja ${n}`, hint: "" }));
+    if (isIcePop(p)) (p.sizes || ICE_POP_BOX_SIZES).forEach((n) => fields.push({ f: "b" + n, label: lang === "en" ? `Box ${n}` : `Caja ${n}`, hint: "" }));
     else if (p.box) fields.push({ f: "b", label: t.stockBoxes, hint: `×${p.box}` });
     if (p.sub) fields.push({ f: "s", label: t.stockPacksShort, hint: `×${p.sub}` });
     fields.push({ f: "u", label: isKg ? t.stockLooseKg : (p.box || p.sub ? t.stockLoose : t.stockQty), hint: "" });

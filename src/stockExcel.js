@@ -56,6 +56,8 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
   stockCount.items.forEach((it) => { counted[it.vendor + "|" + it.item] = it; });
   const prev = stockCount.prev || {};
   const hasPrev = Object.keys(prev).length > 0;
+  // Inventario mensual: "Anterior" pasa a ser el Inventario inicial (cierre del mes anterior).
+  const opening = !!stockCount.openingMonthEnd && hasPrev;
 
   // ── Hoja 1: Inventario ────────────────────────────────────────────────
   const ws = wb.addWorksheet(es ? "Inventario" : "Inventory", {
@@ -73,7 +75,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     { key: "u", width: 10 },
     { key: "total", width: 12 },
     { key: "unit", width: 7 },
-    { key: "prev", width: 12 },
+    { key: "prev", width: 14 },
     { key: "diff", width: 12 },
     { key: "cost", width: 12 },
     { key: "value", width: 14 },
@@ -100,7 +102,10 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     [es ? "Fecha" : "Date", fmtDate(stockCount.date)],
     [es ? "Productos contados" : "Products counted", `${stockCount.items.length} ${es ? "de" : "of"} ${totalProducts}`],
   ];
-  if (hasPrev && stockCount.prevDate) info.push([es ? "Conteo anterior" : "Previous count", fmtDate(stockCount.prevDate)]);
+  if (hasPrev && stockCount.prevDate) {
+    if (opening) info.push([es ? "Inventario inicial" : "Opening inventory", `${es ? "cierre " : "close of "}${periodText(stockCount.prevPeriod)} · ${fmtDate(stockCount.prevDate)}`]);
+    else info.push([es ? "Conteo anterior" : "Previous count", fmtDate(stockCount.prevDate)]);
+  }
   ws.mergeCells(`A2:${lastCol}2`);
   ws.mergeCells(`A3:${lastCol}3`);
   const infoCell = ws.getCell("A2");
@@ -123,6 +128,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
   const headers = es
     ? ["#", "Producto", "Ud x caja", "Ud x paq.", "Cajas", "Paquetes", "Sueltas", "TOTAL", "Unidad", "Anterior", "Diferencia", "Costo unit.", "Valor"]
     : ["#", "Product", "Units/box", "Units/pack", "Boxes", "Packs", "Loose", "TOTAL", "Unit", "Previous", "Difference", "Unit cost", "Value"];
+  if (opening) headers[9] = es ? "Inventario inicial" : "Opening inventory";
   const hr = ws.getRow(5);
   hr.values = headers;
   hr.height = 22;

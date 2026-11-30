@@ -3649,7 +3649,22 @@ function prevPeriodKey(p) {
 // Inventario mensual: el "Anterior" es el Inventario inicial = el conteo mensual del mes
 // anterior de la misma sucursal (si hubo más de uno, el último). Si no existe, se usa el
 // último conteo no aleatorio anterior y el Excel lo rotula como "Conteo anterior".
+// Para un conteo aleatorio también deja disponible el último aleatorio anterior (prevSpot),
+// así el Excel puede tomar el inventario inicial del último mensual o del último aleatorio.
 function withPreviousCount(stockCount, allStockCounts = []) {
+  const base = withPreviousCountBase(stockCount, allStockCounts);
+  if (stockCount.type !== "spot") return base;
+  const t = new Date(stockCount.date).getTime();
+  const ps = allStockCounts
+    .filter((c) => c.sucursal === stockCount.sucursal && c.id !== stockCount.id && c.type === "spot" && new Date(c.date).getTime() < t)
+    .sort((x, y) => new Date(y.date) - new Date(x.date))[0];
+  if (!ps) return base;
+  const m = {};
+  (ps.items || []).forEach((it) => { m[it.vendor + "|" + it.item] = it.quantity; });
+  return { ...base, prevSpot: m, prevSpotDate: ps.date };
+}
+
+function withPreviousCountBase(stockCount, allStockCounts = []) {
   const monthly = stockCount.type !== "spot" && !!stockCount.period;
   if (!monthly && stockCount.prev && Object.keys(stockCount.prev).length) return stockCount;
   const mine = allStockCounts.filter((c) => c.sucursal === stockCount.sucursal && c.id !== stockCount.id && c.type !== "spot");

@@ -3618,13 +3618,16 @@ async function shareOrDownloadStockExcel(stockCount, extraProducts, lang) {
 // cortadas en el cambio de mes): recepciones cargadas en la app + las que
 // vinieron en la planilla histórica. Lo transferido a otra sucursal resta.
 function withEntries(stockCount, receptions = []) {
-  if (stockCount.type === "spot" || !stockCount.period) return stockCount;
-  const period = stockCount.period;
+  const isSpot = stockCount.type === "spot";
+  const d0 = new Date(stockCount.date);
+  const period = stockCount.period || (isSpot ? periodKey(d0.getFullYear(), d0.getMonth() + 1) : null);
+  if (!period) return stockCount;
   const weeks = monthWeeks(period);
   const entries = [];
   receptions.forEach((r) => {
     const wk = weekOf(r.date);
     if (wk.period !== period) return;
+    if (isSpot && new Date(r.date) > d0) return;
     const incoming = r.sucursal === stockCount.sucursal;
     const outgoing = r.source_type === "sucursal" && r.source === stockCount.sucursal;
     if (!incoming && !outgoing) return;

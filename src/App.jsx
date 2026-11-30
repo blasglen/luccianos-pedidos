@@ -617,6 +617,11 @@ const STR = {
     errChoosePassword: "Elegí una contraseña nueva.",
 
     progressRestored: "Recuperamos el conteo que tenías a medias.",
+    draftBannerTitle: "Tenés un conteo en curso guardado",
+    draftBannerInfo: (n, h) => `${n} productos cargados${h ? " · último guardado " + h : ""}`,
+    draftContinue: "Continuar conteo",
+    draftDiscard: "Descartar",
+    draftSavedAt: (h) => `Guardado ✓ ${h}`,
     mailedAuto: "Se envió solo por mail a",
     stockSavedSub: (s) => `El conteo de ${s} quedó guardado y ya le llegó al depósito. No hace falta hacer nada más.`,
     clearedOk: "Listo, se borró todo. Podés empezar de cero.",
@@ -917,6 +922,11 @@ const STR = {
     errChoosePassword: "Choose a new password.",
 
     progressRestored: "We restored the count you had in progress.",
+    draftBannerTitle: "You have a saved count in progress",
+    draftBannerInfo: (n, h) => `${n} products entered${h ? " · last saved " + h : ""}`,
+    draftContinue: "Continue count",
+    draftDiscard: "Discard",
+    draftSavedAt: (h) => `Saved ✓ ${h}`,
     mailedAuto: "Automatically emailed to",
     stockSavedSub: (s) => `The ${s} count was saved and sent to the warehouse. Nothing else to do.`,
     clearedOk: "Done, everything was cleared. You can start over.",
@@ -2072,6 +2082,7 @@ export default function App() {
   // Guarda el avance del conteo en el celular y lo recupera al volver a entrar.
   const progressFor = useRef(null);
   const skipProgressSave = useRef(false);
+  const [progressSavedAt, setProgressSavedAt] = useState(null);
   useEffect(() => {
     if (!sucursal) { progressFor.current = null; return; }
     if (progressFor.current === sucursal) return;
@@ -2083,6 +2094,7 @@ export default function App() {
     setReceptionDraft(saved && saved.reception ? saved.reception : {});
     if (saved && saved.recMeta) setReceptionMeta(saved.recMeta);
     if (saved && saved.kind) setStockKind(saved.kind);
+    setProgressSavedAt(saved && saved.savedAt ? new Date(saved.savedAt) : null);
     if (saved && ((saved.stock && Object.keys(saved.stock).length) || (saved.reception && Object.keys(saved.reception).length))) {
       setToast({ type: "success", text: STR[lang].progressRestored });
     }
@@ -2091,6 +2103,7 @@ export default function App() {
     if (!sucursal || progressFor.current !== sucursal) return;
     if (skipProgressSave.current) { skipProgressSave.current = false; return; }
     writeStockProgress(sucursal, { stock: stockDraft, waste: wasteDraft, kind: stockKind, reception: receptionDraft, recMeta: receptionMeta });
+    setProgressSavedAt([stockDraft, wasteDraft, receptionDraft].some((o) => o && Object.keys(o).length) ? new Date() : null);
   }, [sucursal, stockDraft, wasteDraft, stockKind, receptionDraft, receptionMeta]);
 
   async function submitStockCount() {
@@ -2383,8 +2396,16 @@ export default function App() {
           kind={stockKind}
           onBack={goBack}
           onPick={(k) => { setStockKind(k); setScreen("stock-form"); }}
+          progress={(() => { const n = Object.values(stockDraft).filter(stockEntryHasValue).length; const r = Object.keys(receptionDraft).length; return n || r ? { n, r, savedAt: progressSavedAt } : null; })()}
+          canContinue={!!stockKind}
+          onContinue={() => setScreen("stock-form")}
+          onDiscard={() => { if (window.confirm(lang === "en" ? "Discard the count in progress?" : "¿Descartar el conteo en curso?")) { setStockDraft({}); setWasteDraft({}); setReceptionDraft({}); } }}
           theme={theme} onToggleTheme={toggleTheme} lang={lang} onToggleLang={toggleLang}
         />
+      )}
+
+      {screen === "stock-form" && progressSavedAt && (
+        <div style={{ position: "fixed", left: 12, bottom: 78, zIndex: 25, padding: "5px 11px", borderRadius: 999, background: "var(--paper)", border: "1px solid var(--line)", color: "var(--muted)", fontSize: 12, pointerEvents: "none" }}>{STR[lang].draftSavedAt(progressSavedAt.toLocaleTimeString(lang === "en" ? "en-US" : "es-AR", { hour: "2-digit", minute: "2-digit" }))}</div>
       )}
 
       {screen === "stock-form" && (
@@ -3165,13 +3186,23 @@ function ReceptionHeader({ meta, setMeta, sucursal, lang }) {
   );
 }
 
-function StockKindPicker({ sucursal, kind, onBack, onPick, theme, onToggleTheme, lang, onToggleLang }) {
+function StockKindPicker({ sucursal, kind, onBack, onPick, progress, canContinue, onContinue, onDiscard, theme, onToggleTheme, lang, onToggleLang }) {
   const t = STR[lang];
   const [period, setPeriod] = useState(kind && kind.type === "monthly" && kind.period ? kind.period : suggestedPeriod());
   const periods = recentPeriods();
   return (
     <div style={styles.wrap}>
       <TopBar onBack={onBack} title={sucursal} subtitle={t.stocksTitle} theme={theme} onToggleTheme={onToggleTheme} lang={lang} onToggleLang={onToggleLang} />
+      {progress && (
+        <div style={{ maxWidth: 520, margin: "8px auto 14px", padding: 14, borderRadius: 14, border: "1px solid var(--line)", background: "var(--cream)" }}>
+          <div style={{ fontWeight: 700, marginBottom: 4, color: "var(--ink)" }}>{t.draftBannerTitle}</div>
+          <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 10 }}>{t.draftBannerInfo(progress.n, progress.savedAt ? progress.savedAt.toLocaleTimeString(lang === "en" ? "en-US" : "es-AR", { hour: "2-digit", minute: "2-digit" }) : "")}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {canContinue && <button type="button" onClick={onContinue} style={{ padding: "10px 16px", borderRadius: 12, border: "none", background: "var(--ink)", color: "var(--paper)", fontWeight: 700, cursor: "pointer" }}>{t.draftContinue}</button>}
+            <button type="button" onClick={onDiscard} style={{ padding: "10px 16px", borderRadius: 12, border: "1px solid var(--line)", background: "transparent", color: "var(--ink)", fontWeight: 600, cursor: "pointer" }}>{t.draftDiscard}</button>
+          </div>
+        </div>
+      )}
       <div style={{ ...styles.roleGrid, marginTop: 8, maxWidth: 520 }}>
         <div style={{ ...styles.roleCard, display: "block", cursor: "default" }}>
           <div style={{ display: "flex", gap: 14, alignItems: "center" }}>

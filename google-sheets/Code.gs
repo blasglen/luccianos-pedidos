@@ -270,13 +270,25 @@ function out_(obj) {
 
 // ── Mail automático del conteo ─────────────────────────────────────────
 // Destinatarios: propiedad NOTIFY_EMAIL (varios separados por coma);
-// si no está, el mail del Depósito. Devuelve a quién se mandó.
+// si no está, el mail del Depósito. Además, cada sucursal puede tener un mail
+// propio en la propiedad NOTIFY_EMAIL_<SUCURSAL> (nombre en mayúsculas, con _ en
+// lugar de espacios): NOTIFY_EMAIL_FLORIDA_MALL, NOTIFY_EMAIL_VINELAND, etc.
+// Ese mail se SUMA al general. Devuelve a quién se mandó.
 var MESES_ = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 var CAT_LABEL_ = { PAPER: 'Papel', 'COFFEE CORNER': 'Rincón Café', 'GRAB & GO': 'Grab & Go', OTHERS: 'Otros', INGREDIENTS: 'Ingredientes', ALFAJORES: 'Alfajores', 'ICE POPS': 'Paletas', GELATO: 'Gelato' };
 
 function mailStockCount_(r, excel) {
   var props = PropertiesService.getScriptProperties();
-  var to = String(props.getProperty('NOTIFY_EMAIL') || props.getProperty('DEPOSITO_EMAIL') || '').trim();
+  var base = String(props.getProperty('NOTIFY_EMAIL') || props.getProperty('DEPOSITO_EMAIL') || '').trim();
+  var branchKey = 'NOTIFY_EMAIL_' + String(r.sucursal || '').toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+  var extra = String(props.getProperty(branchKey) || '').trim();
+  var seen = {};
+  var to = (base + ',' + extra).split(',').map(function (x) { return x.trim(); }).filter(function (x) {
+    var k = x.toLowerCase();
+    if (!x || seen[k]) return false;
+    seen[k] = true;
+    return true;
+  }).join(',');
   if (!to) return null;
   var tz = 'America/New_York';
   var fecha = Utilities.formatDate(new Date(r.date), tz, 'dd/MM/yyyy HH:mm');

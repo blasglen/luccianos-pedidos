@@ -594,8 +594,8 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
 
   // ── Hoja 2: Resumen ───────────────────────────────────────────────────
   const rs = wb.addWorksheet(es ? "Resumen" : "Summary", { views: [{ showGridLines: false }] });
-  rs.columns = [{ width: 28 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 16 }];
-  rs.mergeCells("A1:E1");
+  rs.columns = [{ width: 28 }, { width: 14 }, { width: 14 }, { width: 16 }];
+  rs.mergeCells("A1:D1");
   const t2 = rs.getCell("A1");
   t2.value = `${stockCount.sucursal} · ${fmtDate(stockCount.date)}`;
   t2.font = { name: "Arial", size: 14, bold: true, color: { argb: C.gold } };
@@ -603,7 +603,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
   t2.alignment = { vertical: "middle", indent: 1 };
   rs.getRow(1).height = 28;
   const h2 = rs.getRow(3);
-  h2.values = es ? ["Categoría", "Productos", "Contados", "% contado", "Valor"] : ["Category", "Products", "Counted", "% counted", "Value"];
+  h2.values = es ? ["Categoría", "Productos", "Contados", "Valor"] : ["Category", "Products", "Counted", "Value"];
   h2.eachCell((cell) => {
     cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: C.black } };
@@ -613,15 +613,14 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
   let rr = 4;
   catStats.forEach((c) => {
     const row = rs.getRow(rr);
-    row.values = [c.label, c.total, c.counted, { formula: `IF(B${rr}=0,0,C${rr}/B${rr})`, result: c.total ? c.counted / c.total : 0 },
+    row.values = [c.label, c.total, c.counted,
       { formula: `SUM('${es ? "Inventario" : "Inventory"}'!M${c.from}:M${c.to})`, result: c.value }];
     row.eachCell((cell, col) => {
       cell.border = border;
       cell.font = { name: "Arial", size: 10 };
       cell.alignment = { horizontal: col === 1 ? "left" : "center", indent: col === 1 ? 1 : 0 };
     });
-    row.getCell(4).numFmt = "0%";
-    row.getCell(5).numFmt = USD;
+    row.getCell(4).numFmt = USD;
     rr++;
   });
   const tot = rs.getRow(rr);
@@ -631,8 +630,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     "TOTAL",
     { formula: `SUM(B4:B${rr - 1})`, result: sumT },
     { formula: `SUM(C4:C${rr - 1})`, result: sumC },
-    { formula: `IF(B${rr}=0,0,C${rr}/B${rr})`, result: sumT ? sumC / sumT : 0 },
-    { formula: `SUM(E4:E${rr - 1})`, result: grandValue },
+    { formula: `SUM(D4:D${rr - 1})`, result: grandValue },
   ];
   tot.eachCell((cell, col) => {
     cell.border = border;
@@ -640,14 +638,13 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: C.beige } };
     cell.alignment = { horizontal: col === 1 ? "left" : "center", indent: col === 1 ? 1 : 0 };
   });
-  tot.getCell(4).numFmt = "0%";
-  tot.getCell(5).numFmt = USD;
+  tot.getCell(4).numFmt = USD;
   if (waste.length) {
     const wr = rs.getRow(rr + 2);
-    wr.values = [es ? "Desperdicio (productos / valor)" : "Waste (products / value)", waste.length, null, null, stockCount._wasteValue || 0];
-    wr.getCell(5).numFmt = USD;
-    wr.getCell(5).font = { name: "Arial", size: 10, bold: true, color: { argb: "FFB3261E" } };
-    wr.getCell(5).alignment = { horizontal: "center" };
+    wr.values = [es ? "Desperdicio (productos / valor)" : "Waste (products / value)", waste.length, null, stockCount._wasteValue || 0];
+    wr.getCell(4).numFmt = USD;
+    wr.getCell(4).font = { name: "Arial", size: 10, bold: true, color: { argb: "FFB3261E" } };
+    wr.getCell(4).alignment = { horizontal: "center" };
     wr.getCell(1).font = { name: "Arial", size: 10, bold: true, color: { argb: "FFB3261E" } };
     wr.getCell(2).font = { name: "Arial", size: 10, bold: true, color: { argb: "FFB3261E" } };
     wr.getCell(2).alignment = { horizontal: "center" };

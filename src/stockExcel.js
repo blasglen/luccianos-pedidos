@@ -56,6 +56,9 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
   stockCount.items.forEach((it) => { counted[it.vendor + "|" + it.item] = it; });
   const prev = stockCount.prev || {};
   const hasPrev = Object.keys(prev).length > 0;
+  const isSpot = stockCount.type === "spot";
+  const prevSpot = stockCount.prevSpot || {};
+  const hasPrevSpot = Object.keys(prevSpot).length > 0;
   // x
   const opening = !!stockCount.openingMonthEnd && hasPrev;
 
@@ -256,8 +259,8 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
   //   USO = inicial + compras (por semana) − desperdicio ± transferencias − empleados − final
   // Las celdas amarillas se completan a mano (las compras que se recibieron por la app
   // vienen precargadas). Una hoja en cantidades y otra en US$ con el food cost %.
-  const weeks = stockCount.weeks || [];
-  if (stockCount.type !== "spot" && stockCount.period && weeks.length) {
+  const weeks = isSpot ? [{ n: 1, from: "", to: "" }] : (stockCount.weeks || []);
+  if ((isSpot && (hasPrev || hasPrevSpot)) || (!isSpot && stockCount.period && weeks.length)) {
     const nW = weeks.length;
     const r3 = (v) => Math.round(v * 1000) / 1000;
     const colName = (n) => { let s = ""; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
@@ -268,7 +271,13 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     const cIni = 4, cTotC = 5 + nW, cDesp = cTotC + 1, cTrans = cTotC + 2, cEmp = cTotC + 3, cFin = cTotC + 4, cUso = cTotC + 5;
     const L = { ini: colName(cIni), w0: colName(5), wN: colName(4 + nW), totC: colName(cTotC), desp: colName(cDesp), trans: colName(cTrans), emp: colName(cEmp), fin: colName(cFin), uso: colName(cUso) };
     const lastQ = L.uso;
-    const period = periodText(stockCount.period);
+    const period = isSpot ? fmtDate(stockCount.date) : periodText(stockCount.period);
+    const useLbl = isSpot ? (es ? "USO DEL PERÍODO" : "PERIOD USE") : (es ? "USO DEL MES" : "MONTHLY USE");
+    const optM = es ? "Último mensual" : "Last monthly";
+    const optS = es ? "Último aleatorio" : "Last spot check";
+    const cRefM = cUso + 1, cRefS = cUso + 2;
+    const LRM = colName(cRefM), LRS = colName(cRefS);
+    const iniSrc = isSpot && !hasPrev ? prevSpot : prev;
     const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 
     const wasteQ = {};
@@ -285,7 +294,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
       views: [{ state: "frozen", xSplit: 2, ySplit: 5, showGridLines: false }],
       pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 1 },
     });
-    wq.columns = [{ width: 5 }, { width: 58 }, { width: 8 }, { width: 12 }, ...weeks.map(() => ({ width: 11 })), { width: 12 }, { width: 14 }, { width: 14 }, { width: 13 }, { width: 12 }, { width: 13 }];
+    wq.columns = [{ width: 5 }, { width: 58 }, { width: 8 }, { width: 12 }, ...weeks.map(() => ({ width: 11 })), { width: 12 }, { width: 14 }, { width: 14 }, { width: 13 }, { width: 12 }, { width: 13 }, ...(isSpot ? [{ width: 15 }, { width: 15 }] : [])];
     wq.mergeCells(`A1:${lastQ}1`);
     const tq = wq.getCell("A1");
     tq.value = `LUCCIANO'S · ${es ? "CONSUMO (CANTIDADES)" : "USE (QUANTITIES)"} · ${stockCount.sucursal} · ${period.toUpperCase()}`;
@@ -295,7 +304,11 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     wq.getRow(1).height = 28;
     wq.mergeCells(`A2:${lastQ}2`);
     const nq = wq.getCell("A2");
-    nq.value = es
+    nq.value = isSpot
+      ? (es
+        ? "Elegir en la celda amarilla de arriba de dónde se toma el inventario inicial (último mensual o último aleatorio). Completar solo las celdas amarillas: compras recibidas desde ese conteo (en unidades o kg totales, no en cajas), desperdicio / devoluciones, transferencias (+ si se recibe, − si se envía) y consumo de empleados."
+        : "Choose in the yellow cell above where the opening inventory comes from (last monthly or last spot check). Fill in only the yellow cells: purchases received since that count (in total units or kg, not boxes), waste / returns, transfers (+ received, − sent) and staff consumption.")
+      : es
       ? "Completar solo las celdas amarillas: compras recibidas de cada semana (en unidades o kg totales, no en cajas), desperdicio / devoluciones, transferencias (+ si se recibe, − si se envía) y consumo de empleados. Las compras cargadas en la app ya vienen precargadas."
       : "Fill in only the yellow cells: purchases received each week (in total units or kg, not boxes), waste / returns, transfers (+ received, − sent) and staff consumption. Purchases recorded in the app are pre-filled.";
     nq.font = { name: "Arial", size: 9, italic: true, color: { argb: C.muted } };
@@ -304,21 +317,41 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     wq.mergeCells(`A3:${lastQ}3`);
     const fq = wq.getCell("A3");
     fq.value = es
-      ? "USO DEL MES = Inventario inicial + Compras − Desperdicio ± Transferencias − Empleados − Inventario final"
-      : "MONTHLY USE = Opening inventory + Purchases − Waste ± Transfers − Staff − Closing inventory";
+      ? `${useLbl} = Inventario inicial + Compras − Desperdicio ± Transferencias − Empleados − Inventario final`
+      : `${useLbl} = Opening inventory + Purchases − Waste ± Transfers − Staff − Closing inventory`;
     fq.font = { name: "Arial", size: 10, bold: true };
     fq.alignment = { indent: 1 };
+    if (isSpot) {
+      const defSel = hasPrev ? optM : optS;
+      const lb = wq.getCell("B4");
+      lb.value = es ? "Tomar inventario inicial de:" : "Take opening inventory from:";
+      lb.font = { name: "Arial", size: 10, bold: true };
+      lb.alignment = { horizontal: "right", vertical: "middle" };
+      wq.mergeCells("C4:E4");
+      const sel = wq.getCell("C4");
+      sel.value = defSel;
+      sel.dataValidation = { type: "list", allowBlank: false, formulae: [`"${optM},${optS}"`], showErrorMessage: true, errorTitle: "Opción", error: `${optM} / ${optS}` };
+      sel.fill = fill(C.input);
+      sel.border = border;
+      sel.font = { name: "Arial", size: 10, bold: true };
+      sel.alignment = { horizontal: "center", vertical: "middle" };
+      wq.getRow(4).height = 22;
+    }
     const hq = wq.getRow(5);
     hq.values = [
       "#", es ? "Producto" : "Product", es ? "Unidad" : "Unit", es ? "Inventario inicial" : "Opening inventory",
-      ...weeks.map((w) => `${es ? "Compras Sem" : "Purchases Wk"} ${w.n}\n${w.from}–${w.to}`),
+      ...weeks.map((w) => (isSpot ? (es ? "Compras del período" : "Purchases in period") : `${es ? "Compras Sem" : "Purchases Wk"} ${w.n}\n${w.from}–${w.to}`)),
       es ? "Total compras" : "Total purchases", es ? "Desperdicio / devoluciones" : "Waste / returns", es ? "Transferencias (+/−)" : "Transfers (+/−)",
-      es ? "Consumo empleados" : "Staff consumption", es ? "Inventario final" : "Closing inventory", es ? "USO DEL MES" : "MONTHLY USE",
+      es ? "Consumo empleados" : "Staff consumption", es ? "Inventario final" : "Closing inventory", useLbl,
+      ...(isSpot ? [
+        `${es ? "Ref: último mensual" : "Ref: last monthly"}\n${hasPrev && stockCount.prevDate ? fmtDate(stockCount.prevDate).slice(0, 10) : "—"}`,
+        `${es ? "Ref: último aleatorio" : "Ref: last spot check"}\n${hasPrevSpot && stockCount.prevSpotDate ? fmtDate(stockCount.prevSpotDate).slice(0, 10) : "—"}`,
+      ] : []),
     ];
     hq.height = 44;
     hq.eachCell((cell, col) => {
       cell.font = { name: "Arial", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
-      cell.fill = fill(col === cUso ? "FF2E5E3A" : C.black);
+      cell.fill = fill(col === cUso ? "FF2E5E3A" : col > cUso ? "FF6B6B6B" : C.black);
       cell.alignment = { vertical: "middle", horizontal: col === 2 ? "left" : "center", wrapText: true };
       cell.border = border;
     });
@@ -343,7 +376,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
         rowQ[key] = rq;
         const row = wq.getRow(rq);
         const it = counted[key];
-        const pv = prev[key];
+        const pv = iniSrc[key];
         const ini = pv !== undefined && pv !== "" ? Number(pv) : null;
         const fin = it ? Number(it.total ?? it.quantity) : null;
         const wk = entryQ[key] || Array(nW).fill(0);
@@ -355,7 +388,9 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
         row.getCell(1).value = i + 1;
         row.getCell(2).value = p.item;
         row.getCell(3).value = p.unit === "kg" ? "kg" : "u";
-        row.getCell(cIni).value = hasPrev ? { formula: `IF(${invRef}J${ri}="","",${invRef}J${ri})`, result: ini === null ? "" : ini } : null;
+        row.getCell(cIni).value = isSpot
+          ? { formula: `IF($C$4="${optS}",IF(${LRS}${rq}="","",${LRS}${rq}),IF(${LRM}${rq}="","",${LRM}${rq}))`, result: ini === null ? "" : ini }
+          : hasPrev ? { formula: `IF(${invRef}J${ri}="","",${invRef}J${ri})`, result: ini === null ? "" : ini } : null;
         for (let j = 0; j < nW; j++) row.getCell(5 + j).value = wk[j] ? r3(wk[j]) : null;
         row.getCell(cTotC).value = { formula: `IF(COUNT(${L.w0}${rq}:${L.wN}${rq})=0,"",SUM(${L.w0}${rq}:${L.wN}${rq}))`, result: hasWk ? r3(totC) : "" };
         row.getCell(cDesp).value = desp ? r3(desp) : null;
@@ -372,7 +407,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
           cell.alignment = { vertical: "middle", horizontal: col === 2 ? "left" : "center" };
           if (col >= 4) cell.numFmt = NUM;
           let f = zebra ? C.beigeLight : null;
-          const isInput = (col >= 5 && col <= 4 + nW) || col === cDesp || col === cTrans || col === cEmp || (col === cIni && !hasPrev);
+          const isInput = (col >= 5 && col <= 4 + nW) || col === cDesp || col === cTrans || col === cEmp || (col === cIni && !hasPrev && !isSpot);
           if (isInput) f = C.input;
           else if (col === cIni || col === cFin) f = C.grey;
           if (f) cell.fill = fill(f);
@@ -380,6 +415,16 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
         row.getCell(1).font = { name: "Arial", size: 9, color: { argb: C.muted } };
         if (it) row.getCell(2).font = { name: "Arial", size: 10, bold: true };
         row.getCell(3).font = { name: "Arial", size: 9, color: { argb: C.muted } };
+        if (isSpot) {
+          const pm = prev[key], ps = prevSpot[key];
+          [[cRefM, pm], [cRefS, ps]].forEach(([c, v]) => {
+            const cell = row.getCell(c);
+            cell.value = v !== undefined && v !== "" ? Number(v) : null;
+            cell.border = border; cell.numFmt = NUM; cell.fill = fill(C.grey);
+            cell.font = { name: "Arial", size: 10, color: { argb: C.muted } };
+            cell.alignment = { vertical: "middle", horizontal: "center" };
+          });
+        }
         [cTotC, cUso].forEach((c) => { row.getCell(c).font = { name: "Arial", size: 10, bold: true }; });
         rq++;
       });

@@ -259,7 +259,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
   //   USO = inicial + compras (por semana) − desperdicio ± transferencias − empleados − final
   // Las celdas amarillas se completan a mano (las compras que se recibieron por la app
   // vienen precargadas). Una hoja en cantidades y otra en US$ con el food cost %.
-  const weeks = isSpot ? [{ n: 1, from: "", to: "" }] : (stockCount.weeks || []);
+  const weeks = isSpot && !(stockCount.weeks || []).length ? [{ n: 1, from: "", to: "" }] : (stockCount.weeks || []);
   if ((isSpot && (hasPrev || hasPrevSpot)) || (!isSpot && stockCount.period && weeks.length)) {
     const nW = weeks.length;
     const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -283,7 +283,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     const wasteQ = {};
     (stockCount.waste || []).forEach((w) => { const k = w.vendor + "|" + w.item; wasteQ[k] = (wasteQ[k] || 0) + (Number(w.total ?? w.quantity) || 0); });
     const entryQ = {};
-    (stockCount.entries || []).forEach((e) => {
+    (isSpot && !hasPrev ? [] : (stockCount.entries || [])).forEach((e) => {
       const k = e.vendor + "|" + e.item;
       if (!entryQ[k]) entryQ[k] = Array(nW).fill(0);
       entryQ[k][Math.min(Math.max(1, e.week || 1), nW) - 1] += Number(e.qty) || 0;
@@ -306,8 +306,8 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     const nq = wq.getCell("A2");
     nq.value = isSpot
       ? (es
-        ? "Elegir en la celda amarilla de arriba de dónde se toma el inventario inicial (último mensual o último aleatorio). Completar solo las celdas amarillas: compras recibidas desde ese conteo (en unidades o kg totales, no en cajas), desperdicio / devoluciones, transferencias (+ si se recibe, − si se envía) y consumo de empleados."
-        : "Choose in the yellow cell above where the opening inventory comes from (last monthly or last spot check). Fill in only the yellow cells: purchases received since that count (in total units or kg, not boxes), waste / returns, transfers (+ received, − sent) and staff consumption.")
+        ? "Elegir en la celda amarilla de arriba de dónde se toma el inventario inicial (último mensual o último aleatorio). Completar solo las celdas amarillas: compras recibidas por semana (en unidades o kg totales, no en cajas; las de la app vienen precargadas y son las de todo el mes: si elegís el último aleatorio, borrá las semanas anteriores a esa fecha), desperdicio / devoluciones, transferencias (+ si se recibe, − si se envía) y consumo de empleados."
+        : "Choose in the yellow cell above where the opening inventory comes from (last monthly or last spot check). Fill in only the yellow cells: purchases received each week (in total units or kg, not boxes; those recorded in the app are pre-filled for the whole month: if you pick the last spot check, clear the weeks before that date), waste / returns, transfers (+ received, − sent) and staff consumption.")
       : es
       ? "Completar solo las celdas amarillas: compras recibidas de cada semana (en unidades o kg totales, no en cajas), desperdicio / devoluciones, transferencias (+ si se recibe, − si se envía) y consumo de empleados. Las compras cargadas en la app ya vienen precargadas."
       : "Fill in only the yellow cells: purchases received each week (in total units or kg, not boxes), waste / returns, transfers (+ received, − sent) and staff consumption. Purchases recorded in the app are pre-filled.";
@@ -340,7 +340,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     const hq = wq.getRow(5);
     hq.values = [
       "#", es ? "Producto" : "Product", es ? "Unidad" : "Unit", es ? "Inventario inicial" : "Opening inventory",
-      ...weeks.map((w) => (isSpot ? (es ? "Compras del período" : "Purchases in period") : `${es ? "Compras Sem" : "Purchases Wk"} ${w.n}\n${w.from}–${w.to}`)),
+      ...weeks.map((w) => (w.from ? `${es ? "Compras Sem" : "Purchases Wk"} ${w.n}\n${w.from}–${w.to}` : (es ? "Compras del período" : "Purchases in period"))),
       es ? "Total compras" : "Total purchases", es ? "Desperdicio / devoluciones" : "Waste / returns", es ? "Transferencias (+/−)" : "Transfers (+/−)",
       es ? "Consumo empleados" : "Staff consumption", es ? "Inventario final" : "Closing inventory", useLbl,
       ...(isSpot ? [
@@ -383,7 +383,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
         const totC = wk.reduce((a, b) => a + b, 0);
         const hasWk = !!entryQ[key];
         const desp = wasteQ[key] || 0;
-        const uso = fin === null ? "" : r3((ini || 0) + totC - desp - fin);
+        const uso = fin === null && (ini || 0) + totC === 0 ? "" : r3((ini || 0) + totC - desp - (fin || 0));
         vals[key] = { ini, totC, desp, fin, uso };
         row.getCell(1).value = i + 1;
         row.getCell(2).value = p.item;
@@ -396,7 +396,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
         row.getCell(cDesp).value = desp ? r3(desp) : null;
         row.getCell(cFin).value = { formula: `IF(${invRef}H${ri}="","",${invRef}H${ri})`, result: fin === null ? "" : fin };
         row.getCell(cUso).value = {
-          formula: `IF(${L.fin}${rq}="","",N(${L.ini}${rq})+N(${L.totC}${rq})-N(${L.desp}${rq})+N(${L.trans}${rq})-N(${L.emp}${rq})-${L.fin}${rq})`,
+          formula: `IF(AND(${L.fin}${rq}="",N(${L.ini}${rq})+N(${L.totC}${rq})=0),"",N(${L.ini}${rq})+N(${L.totC}${rq})-N(${L.desp}${rq})+N(${L.trans}${rq})-N(${L.emp}${rq})-N(${L.fin}${rq}))`,
           result: uso,
         };
         const zebra = i % 2 === 1;

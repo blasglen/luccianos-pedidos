@@ -176,7 +176,7 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
 
       row.getCell(1).value = i + 1;
       row.getCell(2).value = p.item;
-      row.getCell(3).value = p.box || null;
+      row.getCell(3).value = (it && it.perBox) || p.box || null;
       row.getCell(4).value = p.sub || null;
       row.getCell(5).value = b;
       row.getCell(6).value = s;

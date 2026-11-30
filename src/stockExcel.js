@@ -168,6 +168,9 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
       rowOf[cat.category + "|" + p.item] = r;
       const unit = p.unit || "u";
       const b = it && it.boxes ? it.boxes : null;
+      // Ice pops: cajas de distintos tamaños en un mismo sabor (boxMix = {tamaño: cantidad}).
+      const mix = it && it.boxMix ? Object.entries(it.boxMix).map(([n, c]) => [Number(n), Number(c)]).filter(([n, c]) => n && c) : [];
+      const isMix = mix.length > 1;
       const s = it && it.subs ? it.subs : null;
       const u = it && (it.units || (!it.boxes && !it.subs)) ? (it.units || 0) : null;
       const totalVal = it ? Number(it.total ?? it.quantity) : null;
@@ -176,13 +179,14 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
 
       row.getCell(1).value = i + 1;
       row.getCell(2).value = p.item;
-      row.getCell(3).value = (it && it.perBox) || p.box || null;
+      row.getCell(3).value = isMix ? (es ? "mixta" : "mixed") : (it && it.perBox) || p.box || null;
       row.getCell(4).value = p.sub || null;
-      row.getCell(5).value = b;
+      row.getCell(5).value = isMix ? { formula: mix.map(([n, c]) => `${c}*${n}`).join("+"), result: mix.reduce((a, [n, c]) => a + n * c, 0) } : b;
+      if (isMix) row.getCell(5).note = (es ? "Cajas de distinto tamaño (cantidad×unidades): " : "Mixed box sizes (count×units): ") + mix.map(([n, c]) => `${c}×${n}`).join(" + ");
       row.getCell(6).value = s;
       row.getCell(7).value = u;
       row.getCell(8).value = {
-        formula: `IF(COUNT(E${r}:G${r})=0,"",N(E${r})*N(C${r})+N(F${r})*N(D${r})+N(G${r}))`,
+        formula: isMix ? `IF(COUNT(E${r}:G${r})=0,"",N(E${r})+N(F${r})*N(D${r})+N(G${r}))` : `IF(COUNT(E${r}:G${r})=0,"",N(E${r})*N(C${r})+N(F${r})*N(D${r})+N(G${r}))`,
         result: totalVal === null ? "" : totalVal,
       };
       row.getCell(9).value = unit;

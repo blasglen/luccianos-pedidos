@@ -579,6 +579,22 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     });
     wu.getRow(3).height = 22;
     wu.getRow(4).height = 22;
+    // Food cost en rojo si supera el 35% (solo cuando hay ventas cargadas)
+    wu.addConditionalFormatting({
+      ref: "D4",
+      rules: [{ type: "expression", formulae: ["AND(ISNUMBER($D$4),$D$4>0.35)"], style: { font: { bold: true, color: { argb: "FF9C0006" } }, fill: { type: "pattern", pattern: "solid", bgColor: { argb: "FFFFC7CE" } } } }],
+    });
+    // Nómina de laboratorio (dato informativo, solo Florida Mall): no entra en el consumo ni en el food cost.
+    if (stockCount.sucursal === "Florida Mall") {
+      wu.mergeCells("E4:H4");
+      wu.getCell("E4").value = es ? "Nómina de laboratorio (US$)" : "Lab payroll (US$)";
+      wu.getCell("E4").font = { name: "Arial", size: 10, bold: true };
+      wu.getCell("E4").alignment = { horizontal: "right", indent: 1, vertical: "middle" };
+      const pc = wu.getCell("I4");
+      pc.fill = fill(C.input); pc.numFmt = USD; pc.border = border;
+      pc.alignment = { horizontal: "center", vertical: "middle" };
+      pc.font = { name: "Arial", size: 11, bold: true };
+    }
   }
 
   // ── Hoja Desperdicio (solo si se cargó) ───────────────────────────────

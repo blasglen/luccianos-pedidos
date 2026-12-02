@@ -335,6 +335,7 @@ const STOCK_VENDORS = {
     { item: "WHIPPED CREAM", code: "", box: 0.36, cost: 12.19 },
     { item: "WHOLE MILK", code: "", box: 3.78, cost: 0.95 },
     { item: "ICE POPS LOGO STICKS", code: "", box: 10000, cost: 0.008 },
+    { item: "CAJAS DUBAI", code: "", cost: 0.74 },
     { item: "LARGE BOTTLE OF SPARKLING WATER", code: "", box: 1, cost: 2.92 },
     { item: "STUFF TOYS", code: "", box: 25, cost: 6.53 },
   ],

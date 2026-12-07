@@ -1563,6 +1563,10 @@ function buildStockMailBody(stockCount, lang = "es") {
       const u = it.unit ? " " + it.unit : "";
       body += `  - ${it.item}: ${it.quantity}${u}${br && (it.boxes || it.subs || (it.pans && it.pans.length)) ? ` (${br})` : ""}\n`;
     });
+    if (v === "GELATO") {
+      const nPans = stockCount.items.reduce((acc, it) => acc + ((it.vendor === "GELATO" && it.pans && it.pans.length) || 0), 0);
+      if (nPans) body += `  ${lang === "en" ? "Total pans counted" : "Total de vaschettas contadas"}: ${nPans}\n`;
+    }
     body += `\n`;
   });
   if (stockCount.waste && stockCount.waste.length) {

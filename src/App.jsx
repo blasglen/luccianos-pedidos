@@ -3852,6 +3852,9 @@ function StockConfirm({ sucursal, lastStockCount, allStockCounts = [], reception
       <h1 style={styles.h1}>{t.stockSent}</h1>
       {lastStockCount && <div style={{ ...styles.eyebrow, marginTop: -2 }}>{countKindLabel(lastStockCount, lang)}</div>}
       <p style={styles.sub}>{lastStockCount && lastStockCount.mailedTo ? t.stockSavedSub(sucursal) : t.stockConfirmSub(sucursal)}</p>
+      {lastStockCount && lastStockCount.items && lastStockCount.items.some((it) => it.pans && it.pans.length) && (
+        <p style={styles.sub}>{lang === "en" ? "Pans counted: " : "Vaschettas contadas: "}<strong>{lastStockCount.items.reduce((acc, it) => acc + ((it.pans && it.pans.length) || 0), 0)}</strong></p>
+      )}
       {lastStockCount && lastStockCount.mailedTo ? (
         <div style={{ width: "100%", maxWidth: 460, marginTop: 14 }}>
           <div style={styles.mailedCard}>
@@ -4903,7 +4906,7 @@ function StockCountCard({ stockCount, expanded, onToggle, allStockCounts = [], r
           </button>
           {STOCK_REAL_CATEGORIES.filter((v) => stockCount.items.some((it) => it.vendor === v)).map((v) => (
             <div key={v} style={{ marginBottom: 10 }}>
-              <div style={styles.vendorLabel}>{getStockVendorLabel(v, lang)}</div>
+              <div style={styles.vendorLabel}>{getStockVendorLabel(v, lang)}{v === "GELATO" && stockCount.items.some((it) => it.pans && it.pans.length) ? ` · ${stockCount.items.reduce((acc, it) => acc + ((it.vendor === "GELATO" && it.pans && it.pans.length) || 0), 0)} ${lang === "en" ? "pans counted" : "vaschettas contadas"}` : ""}</div>
               {stockCount.items.filter((it) => it.vendor === v).map((it, i) => (
                 <div key={i} style={styles.detailLine}>
                   <span><strong>{it.item}</strong>{(it.boxes || it.subs || (it.pans && it.pans.length)) ? <span style={{ color: "var(--muted-faint)", fontSize: 12 }}> · {stockItemBreakdown(it)}</span> : null}</span>

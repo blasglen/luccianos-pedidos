@@ -704,6 +704,19 @@ export async function buildStockWorkbook(stockCount, catalog, lang = "es") {
     cell.alignment = { horizontal: col === 1 ? "left" : "center", indent: col === 1 ? 1 : 0 };
   });
   tot.getCell(4).numFmt = USD;
+  {
+    const nPans = (stockCount.items || []).reduce((acc, it) => acc + ((it.pans && it.pans.length) || 0), 0);
+    if (nPans) {
+      const pr = rs.getRow(rr + 1);
+      pr.values = [es ? "Vaschettas contadas (gelato)" : "Gelato pans counted", null, nPans];
+      pr.eachCell({ includeEmpty: true }, (cell, col) => {
+        if (col > 4) return;
+        cell.border = border;
+        cell.font = { name: "Arial", size: 10, bold: true };
+        cell.alignment = { horizontal: col === 1 ? "left" : "center", indent: col === 1 ? 1 : 0 };
+      });
+    }
+  }
   if (waste.length) {
     const wr = rs.getRow(rr + 2);
     wr.values = [es ? "Desperdicio (productos / valor)" : "Waste (products / value)", waste.length, null, stockCount._wasteValue || 0];
